@@ -4,7 +4,11 @@ A 3D city bus driving game in Rust, built with **Bevy 0.20** and **avian3d 0.8**
 
 Drive Route 7 through a procedural city. Serve every stop on schedule, let your passengers board and alight, and drive smoothly enough to keep them comfortable.
 
-## Run
+## Download
+
+Prebuilt games for Windows, macOS and Linux are on the [Releases page](https://github.com/Franc-dev/best-game-/releases). Extract the archive and run `city_route`.
+
+## Build from source
 
 ```sh
 cargo run --release      # best experience (first build takes a while)
@@ -76,3 +80,12 @@ CITY_ROUTE_AUTOPILOT=1 CITY_ROUTE_AUTOPILOT_EXIT=400 cargo run --release
 ```
 
 The autopilot drives the whole route, serves every stop, and logs FPS and telemetry (speed, gear, rpm, roll, schedule, score) every 2 seconds, then prints a result line.
+
+## Releasing
+
+Push a version tag. GitHub Actions builds all three platforms and publishes a release:
+
+```sh
+git tag v0.1.0
+git push origin v0.1.0
+```

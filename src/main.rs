@@ -1,5 +1,7 @@
 //! City Route — a 3D bus driving game.
 #![allow(clippy::type_complexity, clippy::too_many_arguments)] // standard for Bevy systems
+// Release builds on Windows run as a GUI app (no console window).
+#![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod audio;
 mod autopilot;
