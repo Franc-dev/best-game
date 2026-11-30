@@ -11,6 +11,7 @@ mod input;
 mod people;
 mod route;
 mod state;
+mod traffic;
 mod vehicle;
 mod world;
 
@@ -52,6 +53,7 @@ fn main() {
             hud::HudPlugin,
             audio::BusAudioPlugin,
             autopilot::AutopilotPlugin,
+            traffic::TrafficPlugin,
         ))
         .add_systems(Update, window_toggles)
         .run();
