@@ -61,6 +61,7 @@ pub struct TrafficVehicle {
     pub path_idx: usize,
     pub target_speed: f32,
     pub speed: f32,
+    #[allow(dead_code)]
     pub kind: TrafficKind,
 }
 
@@ -111,27 +112,19 @@ fn spawn_traffic(
     // Horizontal roads (along X axis, constant Z = j * BLOCK)
     for j in 0..=GRID {
         let z = j as f32 * BLOCK;
-        // +X direction: right lane offset is -Z (south side of road)
-        let lane_z_pos = z + LANE_OFFSET;
-        let lane_z_neg = z - LANE_OFFSET;
+        // Right-hand traffic: right_of(+X) = +Z, right_of(-X) = -Z
+        let lane_z_px = z + LANE_OFFSET;
+        let lane_z_nx = z - LANE_OFFSET;
         // +X path
         let mut path_px = Vec::new();
         for i in 0..=GRID {
-            path_px.push(Vec3::new(
-                i as f32 * BLOCK,
-                0.5,
-                lane_z_pos.clamp(0.0, GRID as f32 * BLOCK),
-            ));
+            path_px.push(Vec3::new(i as f32 * BLOCK, 0.5, lane_z_px));
         }
         all_paths.push(path_px);
         // -X path
         let mut path_nx = Vec::new();
         for i in (0..=GRID).rev() {
-            path_nx.push(Vec3::new(
-                i as f32 * BLOCK,
-                0.5,
-                lane_z_neg.clamp(0.0, GRID as f32 * BLOCK),
-            ));
+            path_nx.push(Vec3::new(i as f32 * BLOCK, 0.5, lane_z_nx));
         }
         all_paths.push(path_nx);
     }
@@ -139,26 +132,19 @@ fn spawn_traffic(
     // Vertical roads (along Z axis, constant X = i * BLOCK)
     for i in 0..=GRID {
         let x = i as f32 * BLOCK;
-        let lane_x_pos = x + LANE_OFFSET;
-        let lane_x_neg = x - LANE_OFFSET;
+        // Right-hand traffic: right_of(+Z) = -X, right_of(-Z) = +X
+        let lane_x_pz = x - LANE_OFFSET;
+        let lane_x_nz = x + LANE_OFFSET;
         // +Z path
         let mut path_pz = Vec::new();
         for j in 0..=GRID {
-            path_pz.push(Vec3::new(
-                lane_x_pos.clamp(0.0, GRID as f32 * BLOCK),
-                0.5,
-                j as f32 * BLOCK,
-            ));
+            path_pz.push(Vec3::new(lane_x_pz, 0.5, j as f32 * BLOCK));
         }
         all_paths.push(path_pz);
         // -Z path
         let mut path_nz = Vec::new();
         for j in (0..=GRID).rev() {
-            path_nz.push(Vec3::new(
-                lane_x_neg.clamp(0.0, GRID as f32 * BLOCK),
-                0.5,
-                j as f32 * BLOCK,
-            ));
+            path_nz.push(Vec3::new(lane_x_nz, 0.5, j as f32 * BLOCK));
         }
         all_paths.push(path_nz);
     }
@@ -480,15 +466,26 @@ fn drive_traffic(
         );
         let dir = flat.normalize_or(Vec3::NEG_Z);
 
-        // Forward raycast for gap-keeping (look 10 m ahead)
+        // Multi-ray forward check (left, center, right) for reliable gap-keeping
         let fwd = tf.forward();
+        let right = tf.right();
         let filter = SpatialQueryFilter::from_excluded_entities([entity]);
-        let gap_dist = 9.0 + tv.speed * 0.4;
-        let desired_speed = if let Some(hit) =
-            spatial.cast_ray(tf.translation + Vec3::Y * 0.5, fwd, gap_dist, true, &filter)
-        {
-            let closeness = (hit.distance / gap_dist).clamp(0.0, 1.0);
-            tv.target_speed * closeness
+        let gap_dist = 11.0 + tv.speed * 0.5;
+        let mut min_hit = gap_dist;
+        for lat in [-0.75f32, 0.0, 0.75] {
+            let origin = tf.translation + Vec3::Y * 0.6 + *right * lat;
+            if let Some(hit) = spatial.cast_ray(origin, fwd, gap_dist, true, &filter) {
+                if hit.distance < min_hit {
+                    min_hit = hit.distance;
+                }
+            }
+        }
+        let desired_speed = if min_hit < gap_dist {
+            if min_hit < 3.5 {
+                0.0
+            } else {
+                tv.target_speed * ((min_hit - 3.5) / (gap_dist - 3.5)).clamp(0.0, 1.0)
+            }
         } else {
             tv.target_speed
         };

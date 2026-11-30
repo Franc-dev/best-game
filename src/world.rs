@@ -300,24 +300,26 @@ fn spawn_city(
     }
 
     // -------------------------------------------------------------------------
-    // Traffic lights at every intersection corner
+    // Traffic lights at every intersection corner (standing on the chamfered sidewalk)
     // -------------------------------------------------------------------------
     let tl_pole_m  = meshes.add(Cylinder::new(0.055, 5.5));
     let tl_head_m  = meshes.add(Cuboid::new(0.32, 0.9, 0.22));
     let tl_light_m = meshes.add(Sphere::new(0.085));
-    let tl_arm_m   = meshes.add(Cuboid::new(0.055, 0.055, 1.6));
+    let tl_arm_m   = meshes.add(Cuboid::new(0.055, 0.055, 2.6));
 
     for i in 0..=GRID {
         for j in 0..=GRID {
             let (x, z) = (i as f32 * BLOCK, j as f32 * BLOCK);
             for (sx, sz) in [(-1.0f32, -1.0f32), (1.0, -1.0), (-1.0, 1.0), (1.0, 1.0)] {
-                let base = Vec3::new(x + sx * (ROAD_HALF_WIDTH + 0.6), 0.0, z + sz * (ROAD_HALF_WIDTH + 0.6));
+                // Place pole on the chamfered sidewalk corner (10.5 m from intersection center,
+                // which is 25.5 m from block center -> 25.5 + 25.5 = 51.0 < 53.0 chamfer edge).
+                let base = Vec3::new(x + sx * 10.5, CURB_HEIGHT, z + sz * 10.5);
                 // Pole
                 commands.spawn((RigidBody::Static, Collider::cylinder(0.055, 5.5),
                     Mesh3d(tl_pole_m.clone()), MeshMaterial3d(pole.clone()),
                     Transform::from_translation(base + Vec3::Y * 2.75)));
-                // Arm
-                let arm_off = Vec3::new(-sx * 0.8, 0.0, 0.0);
+                // Arm reaching out toward the road
+                let arm_off = Vec3::new(-sx * 1.3, 0.0, 0.0);
                 commands.spawn((Mesh3d(tl_arm_m.clone()), MeshMaterial3d(pole.clone()),
                     Transform::from_translation(base + Vec3::Y * 5.4 + arm_off)
                         .with_rotation(Quat::from_rotation_y(std::f32::consts::FRAC_PI_2))));
@@ -402,13 +404,14 @@ fn spawn_city(
                         .with_rotation(Quat::from_rotation_y(std::f32::consts::FRAC_PI_2))));
             }
 
-            // --- Bollards at every sidewalk corner ---
-            let bc = block_inner * 0.5 - 1.2;
+            // --- Bollards safely inside the chamfered sidewalk corners ---
+            // Chamfer line is |x| + |z| = block_inner - CURB_CHAMFER = 53.0; 25.5 + 25.5 = 51.0.
+            let bc = block_inner * 0.5 - 4.5;
             for (sx, sz) in [(-1.0f32, -1.0f32), (1.0, -1.0), (-1.0, 1.0), (1.0, 1.0)] {
-                for (dx, dz) in [(0.0f32, 0.0f32), (1.5, 0.0), (0.0, 1.5)] {
+                for (dx, dz) in [(0.0f32, 0.0f32), (-1.4, 1.4), (1.4, -1.4)] {
                     commands.spawn((RigidBody::Static, Collider::cylinder(0.09, 0.9),
                         Mesh3d(bollard.clone()), MeshMaterial3d(bollard_mat.clone()),
-                        Transform::from_xyz(cx + sx * (bc - dx), CURB_HEIGHT + 0.45, cz + sz * (bc - dz))));
+                        Transform::from_xyz(cx + sx * (bc + dx), CURB_HEIGHT + 0.45, cz + sz * (bc + dz))));
                 }
             }
 
