@@ -677,6 +677,7 @@ fn comfort_and_collisions(
     buses: Query<(Entity, &BusState), With<Bus>>,
     mut collisions: MessageReader<CollisionStart>,
     curbs: Query<(), With<crate::world::Curb>>,
+    grounds: Query<(), With<crate::world::Ground>>,
     pads: Query<Entity, With<Gamepad>>,
     mut rumble: MessageWriter<GamepadRumbleRequest>,
 ) {
@@ -717,6 +718,9 @@ fn comfort_and_collisions(
         }
         let penalty = (speed * 8.0).clamp(15.0, 120.0).round();
         let other = if ev.body1 == Some(bus_e) { ev.collider2 } else { ev.collider1 };
+        if grounds.contains(other) {
+            continue;
+        }
         if curbs.contains(other) {
             // Clipping a curb: uncomfortable, not a crash.
             progress.comfort = (progress.comfort - 6.0).max(0.0);

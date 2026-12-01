@@ -207,12 +207,22 @@ fn spawn_traffic(
 
     for &(kind, count) in specs {
         for _ in 0..count {
-            // Pick a random path and starting segment
-            let path_idx_start = (rng.next_u32() as usize) % all_paths.len();
-            let path = all_paths[path_idx_start].clone();
-            let start_node = (rng.next_u32() as usize) % (path.len().saturating_sub(1));
-            let pos = path[start_node];
-            let next = path[(start_node + 1).min(path.len() - 1)];
+            // Pick a random path and starting segment (avoid spawning right on top of the bus start)
+            let mut pos;
+            let mut next;
+            let mut path;
+            let mut start_node;
+            let bus_start = Vec3::new(crate::world::BLOCK, 0.0, 22.0);
+            loop {
+                let path_idx_start = (rng.next_u32() as usize) % all_paths.len();
+                path = all_paths[path_idx_start].clone();
+                start_node = (rng.next_u32() as usize) % (path.len().saturating_sub(1));
+                pos = path[start_node];
+                next = path[(start_node + 1).min(path.len() - 1)];
+                if pos.distance(bus_start) > 30.0 {
+                    break;
+                }
+            }
             let dir = (next - pos).normalize_or(Vec3::NEG_Z);
 
             let speed_base = kind.base_speed();
@@ -431,10 +441,18 @@ fn drive_traffic(
         // Advance waypoint index
         loop {
             if tv.path_idx >= tv.path.len() {
-                // Recycle: wrap back to start of path
-                tv.path_idx = 1;
-                // Teleport to path start to avoid tunnelling across the map
+                // Recycle: only teleport to p0 if nothing is nearby
                 let p0 = tv.path[0];
+                let filter = SpatialQueryFilter::from_excluded_entities([entity]);
+                let blocked = spatial
+                    .cast_ray(p0 + Vec3::Y * 0.6, Dir3::Y, 2.0, true, &filter)
+                    .is_some();
+                if blocked {
+                    tv.speed = 0.0;
+                    lv.0 = Vec3::ZERO;
+                    break;
+                }
+                tv.path_idx = 1;
                 let p1 = tv.path[1];
                 let dir = (p1 - p0).normalize_or(Vec3::NEG_Z);
                 tf.translation = p0;
@@ -470,9 +488,9 @@ fn drive_traffic(
         let fwd = tf.forward();
         let right = tf.right();
         let filter = SpatialQueryFilter::from_excluded_entities([entity]);
-        let gap_dist = 11.0 + tv.speed * 0.5;
+        let gap_dist = 14.0 + tv.speed * 0.8;
         let mut min_hit = gap_dist;
-        for lat in [-0.75f32, 0.0, 0.75] {
+        for lat in [-0.85f32, 0.0, 0.85] {
             let origin = tf.translation + Vec3::Y * 0.6 + *right * lat;
             if let Some(hit) = spatial.cast_ray(origin, fwd, gap_dist, true, &filter) {
                 if hit.distance < min_hit {
@@ -481,16 +499,16 @@ fn drive_traffic(
             }
         }
         let desired_speed = if min_hit < gap_dist {
-            if min_hit < 3.5 {
+            if min_hit < 7.5 {
                 0.0
             } else {
-                tv.target_speed * ((min_hit - 3.5) / (gap_dist - 3.5)).clamp(0.0, 1.0)
+                tv.target_speed * ((min_hit - 7.5) / (gap_dist - 7.5)).clamp(0.0, 1.0)
             }
         } else {
             tv.target_speed
         };
 
-        let accel = if desired_speed > tv.speed { 2.5 } else { 6.0 };
+        let accel = if desired_speed > tv.speed { 2.5 } else { 14.0 };
         tv.speed += (desired_speed - tv.speed).clamp(-accel * dt, accel * dt);
         tv.speed = tv.speed.max(0.0);
 

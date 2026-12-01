@@ -30,6 +30,10 @@ impl Plugin for WorldPlugin {
 #[derive(Component)]
 pub struct Curb;
 
+/// Marks the ground/road collider (bottoming out suspension is not a crash).
+#[derive(Component)]
+pub struct Ground;
+
 /// Tiny deterministic RNG so the city is the same every run (no extra dependency).
 pub struct Rng(u64);
 
@@ -201,6 +205,7 @@ fn spawn_city(
     // -------------------------------------------------------------------------
     commands.spawn((
         Name::new("Ground"),
+        Ground,
         RigidBody::Static,
         Collider::cuboid(span + 800.0, 1.0, span + 800.0),
         Friction::new(0.9),
